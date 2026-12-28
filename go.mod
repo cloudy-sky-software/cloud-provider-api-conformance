@@ -2,7 +2,7 @@
 
 module github.com/cloudy-sky-software/cloud-provider-api-conformance
 
-go 1.26
+go 1.27
 
 require github.com/getkin/kin-openapi v0.154.0
 

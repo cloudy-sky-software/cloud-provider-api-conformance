@@ -10,7 +10,7 @@ Generating a Pulumi JSON schema is the entrypoint to being able to generate Pulu
 
 ## Run the conformance check
 
-With Go 1.26 or newer, from the repository root:
+With Go 1.27 or newer, from the repository root:
 
 ```sh
 go test ./...
