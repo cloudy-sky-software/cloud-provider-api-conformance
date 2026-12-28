@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Cloudy Sky Software
+
 openapi: 3.0.3
 info: {title: IDs, version: '1'}
 paths:

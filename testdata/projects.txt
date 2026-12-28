@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Cloudy Sky Software
+
 Predicted resources:
 /projects
   GET /projects (listProjects)

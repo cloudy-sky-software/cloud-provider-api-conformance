@@ -1,3 +1,5 @@
+<!-- Copyright (c) 2026 Cloudy Sky Software -->
+
 # Pulumi Resource Provider API Conformance
 
 This repository contains a conformance test and guidelines that describe how resource providers can ensure a highly-compliant OpenAPI document in order to generate native [Pulumi providers](./pulumi.md). Native Pulumi providers are Pulumi SDKs that rely on the provider's API and communicate with them using HTTP requests.
@@ -13,7 +15,8 @@ With Go 1.26 or newer, from the repository root:
 ```sh
 go test ./...
 go build -o conformance .
-./conformance testdata/projects.yaml > report.txt
+./conformance -report report.json testdata/projects.yaml > report.txt
+./conformance -report reuse.json testdata/reuse.yaml
 ```
 
 Pass one bundled OpenAPI 3 YAML or JSON file. The CLI validates it with
@@ -21,10 +24,30 @@ Pass one bundled OpenAPI 3 YAML or JSON file. The CLI validates it with
 then checks every operation under `paths` for a nonblank, unique `operationId`.
 IDs are case-sensitive. The additional ID check does not inspect callbacks or webhooks.
 
+Use `-report <file>` before the input to also write JSON. The file is replaced
+on each run, including on load or validation errors. `errors` contains diagnostic
+strings; `resources` maps collection paths to operations, and `ungrouped` lists
+remaining operations. `recommendations` suggests component references for
+inline objects, for example:
+
+```json
+{
+  "location": "/components/schemas/Customer/properties/home",
+  "reuse": "#/components/schemas/Address"
+}
+```
+
+`location` is a JSON Pointer into the spec. Matching requires the same nonempty
+set of property names and types, including nested objects and array items.
+Descriptions, required flags, formats and constraints are ignored, so review
+these differences before replacing a schema. The check skips composed types
+(`oneOf`, `anyOf`, `allOf`) and does not recommend replacing existing `$ref`s.
+Recommendations never change the exit status.
+
 - **0:** checks passed; the text report goes to stdout, even if no resources matched.
 - **1:** load, validation, operation ID or output error. Diagnostics go to stderr;
-  validation failures produce no report.
-- **2:** wrong argument count. Usage goes to stderr.
+  validation failures leave stdout empty and skip predictions and recommendations.
+- **2:** invalid arguments. Usage goes to stderr.
 
 Example from the [sample report](testdata/projects.txt):
 

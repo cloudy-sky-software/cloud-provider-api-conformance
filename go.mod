@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Cloudy Sky Software
+
 module github.com/cloudy-sky-software/cloud-provider-api-conformance
 
 go 1.26

@@ -1,3 +1,5 @@
+<!-- Copyright (c) 2026 Cloudy Sky Software -->
+
 # Anatomy Of A Pulumi Provider
 
 A Pulumi provider package consists of SDKs for each of the programming languages supported by Pulumi.
