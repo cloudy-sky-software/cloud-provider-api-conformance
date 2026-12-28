@@ -1,0 +1,5 @@
+{
+  "openapi": "3.0.3",
+  "info": {"title": "Invalid", "version": "1"},
+  "paths": {"/projects": {"get": {"operationId": "listProjects"}}}
+}

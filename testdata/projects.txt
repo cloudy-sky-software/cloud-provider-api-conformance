@@ -1,0 +1,14 @@
+Predicted resources:
+/projects
+  GET /projects (listProjects)
+  POST /projects (createProject)
+  PATCH /projects/{projectId} (updateProject)
+  PUT /projects/{projectId} (replaceProject)
+/projects/{projectId}/keys
+  POST /projects/{projectId}/keys (issueKey)
+  DELETE /projects/{projectId}/keys/{keyId} (revokeKey)
+Ungrouped operations:
+  DELETE /orphans/{projectId} (removeOrphan)
+  PATCH /projects/{projectId}/archive (amendArchive)
+  POST /projects/{projectId}/archive (archiveProject)
+  PUT /projects/{projectId}:restore (restoreProject)
