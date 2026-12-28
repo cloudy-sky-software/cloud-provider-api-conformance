@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Cloudy Sky Software
+
+openapi: 3.0.3
+info: {title: IDs, version: '1'}
+paths:
+  /widgets:
+    get: {operationId: duplicate, responses: &ok {'200': {description: OK}}}
+    post: {operationId: duplicate, responses: *ok}
+    options: {operationId: '  ', responses: *ok}
+  /extras:
+    get: {operationId: duplicate, responses: *ok}
+    head: {responses: *ok}

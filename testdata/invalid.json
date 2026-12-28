@@ -1,0 +1,6 @@
+{
+  "x-copyright": "Copyright (c) 2026 Cloudy Sky Software",
+  "openapi": "3.0.3",
+  "info": {"title": "Invalid", "version": "1"},
+  "paths": {"/projects": {"get": {"operationId": "listProjects"}}}
+}

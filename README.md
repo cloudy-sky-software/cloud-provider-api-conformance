@@ -1,15 +1,82 @@
+<!-- Copyright (c) 2026 Cloudy Sky Software -->
+
 # Pulumi Resource Provider API Conformance
 
-This repository contains a conformance test and guidelines (COMING SOON!) that describe how resource providers can ensure a highly-compliant OpenAPI document in order to generate native [Pulumi providers](./pulumi.md). Native Pulumi providers are Pulumi SDKs that rely on the provider's API and communicate with them using HTTP requests.
+This repository contains a conformance test and guidelines that describe how resource providers can ensure a highly-compliant OpenAPI document in order to generate native [Pulumi providers](./pulumi.md). Native Pulumi providers are Pulumi SDKs that rely on the provider's API and communicate with them using HTTP requests.
 
 Following the guidelines outlined in this repository ensures that [`pulschema`](https://github.com/cloudy-sky-software/pulschema) is able to consistently and predictably transform the resource provider's OpenAPI document to a Pulumi JSON schema document with little to no modifications required, except when conformance tests fail and changes at the source of the OpenAPI doc are not possible for any reason.
 
 Generating a Pulumi JSON schema is the entrypoint to being able to generate Pulumi provider SDKs using [crosscode](https://www.pulumi.com/crosscode/).
 
+## Run the conformance check
+
+With Go 1.26 or newer, from the repository root:
+
+```sh
+go test ./...
+go build -o conformance .
+./conformance -report report.json testdata/projects.yaml > report.txt
+./conformance -report reuse.json testdata/reuse.yaml
+```
+
+Pass one bundled OpenAPI 3 YAML or JSON file. The CLI validates it with
+[kin-openapi](https://github.com/getkin/kin-openapi) (external `$ref`s disabled),
+then checks every operation under `paths` for a nonblank, unique `operationId`.
+IDs are case-sensitive. The additional ID check does not inspect callbacks or webhooks.
+
+Use `-report <file>` before the input to also write JSON. The file is replaced
+on each run, including on load or validation errors. `errors` contains diagnostic
+strings; `resources` maps collection paths to operations, and `ungrouped` lists
+remaining operations. `recommendations` suggests component references for
+inline objects, for example:
+
+```json
+{
+  "location": "/components/schemas/Customer/properties/home",
+  "reuse": "#/components/schemas/Address"
+}
+```
+
+`location` is a JSON Pointer into the spec. Matching requires the same nonempty
+set of property names and types, including nested objects and array items.
+Descriptions, required flags, formats and constraints are ignored, so review
+these differences before replacing a schema. The check skips composed types
+(`oneOf`, `anyOf`, `allOf`) and does not recommend replacing existing `$ref`s.
+Recommendations never change the exit status.
+
+- **0:** checks passed; the text report goes to stdout, even if no resources matched.
+- **1:** load, validation, operation ID or output error. Diagnostics go to stderr;
+  validation failures leave stdout empty and skip predictions and recommendations.
+- **2:** invalid arguments. Usage goes to stderr.
+
+Example from the [sample report](testdata/projects.txt):
+
+```text
+Predicted resources:
+/projects
+  GET /projects (listProjects)
+  POST /projects (createProject)
+  PATCH /projects/{projectId} (updateProject)
+  PUT /projects/{projectId} (replaceProject)
+/projects/{projectId}/keys
+  POST /projects/{projectId}/keys (issueKey)
+  DELETE /projects/{projectId}/keys/{keyId} (revokeKey)
+```
+
+A prediction pairs GET or POST on a collection with PATCH, PUT or DELETE
+exactly one `{parameter}` segment below it. The collection must end in a
+literal segment without a colon. Ancestor parameter names and slashes must
+match exactly. Other operations, including item reads and actions such as
+`POST /projects/{projectId}/archive`, appear under **Ungrouped operations**.
+
+These are hints, not validation failures. The CLI does not inspect response
+shapes to distinguish a list from an action, enforce the remaining design
+guidelines below, or guarantee successful provider generation.
+
 ## Conformance
 
 - Ensure the OpenAPI doc is free of validation errors
-- Ensure `operationId` is not empty for all endpoint paths/operations
+- Give every operation a nonblank, unique `operationId`
 - Well-designed REST API that follows a proper resource model
   - https://www.thoughtworks.com/insights/blog/rest-api-design-resource-modeling
   - https://restfulapi.net/resource-naming/

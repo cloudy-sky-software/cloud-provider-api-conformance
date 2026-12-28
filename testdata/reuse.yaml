@@ -1,0 +1,63 @@
+# Copyright (c) 2026 Cloudy Sky Software
+
+openapi: 3.0.3
+info: {title: Reuse, version: '1'}
+components:
+  schemas:
+    Address:
+      type: object
+      description: Original
+      properties:
+        street: {type: string, description: Original street}
+        numbers: {type: array, items: {type: integer}}
+    Node:
+      type: object
+      properties:
+        next: {$ref: '#/components/schemas/Node'}
+    Customer:
+      type: object
+      properties:
+        home:
+          type: object
+          properties:
+            numbers: {type: array, items: {type: integer}}
+            street: {type: string, description: Home street}
+        work: {$ref: '#/components/schemas/Address'}
+        differentName:
+          type: object
+          properties:
+            numbers: {type: array, items: {type: integer}}
+            road: {type: string}
+        differentType:
+          type: object
+          properties:
+            numbers: {type: array, items: {type: string}}
+            street: {type: string}
+        subset:
+          type: object
+          properties:
+            street: {type: string}
+paths:
+  /addresses:
+    post:
+      operationId: addAddress
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Mailing address
+              properties:
+                street: {type: string}
+                numbers: {type: array, items: {type: integer}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    next: {$ref: '#/components/schemas/Node'}

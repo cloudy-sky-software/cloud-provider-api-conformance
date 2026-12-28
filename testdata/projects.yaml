@@ -1,0 +1,30 @@
+# Copyright (c) 2026 Cloudy Sky Software
+
+openapi: 3.0.3
+info: {title: Projects, version: '1'}
+paths:
+  /projects/{projectId}/keys/{keyId}:
+    parameters:
+      - &project {name: projectId, in: path, required: true, schema: {type: string}}
+      - {name: keyId, in: path, required: true, schema: {type: string}}
+    delete: {operationId: revokeKey, responses: &ok {'200': {description: OK}}}
+  /projects:
+    post: {operationId: createProject, responses: *ok}
+    get: {operationId: listProjects, responses: *ok}
+  /projects/{projectId}:
+    parameters: [*project]
+    patch: {operationId: updateProject, responses: *ok}
+    put: {operationId: replaceProject, responses: *ok}
+  /projects/{projectId}/keys:
+    parameters: [*project]
+    post: {operationId: issueKey, responses: *ok}
+  /projects/{projectId}/archive:
+    parameters: [*project]
+    post: {operationId: archiveProject, responses: *ok}
+    patch: {operationId: amendArchive, responses: *ok}
+  /projects/{projectId}:restore:
+    parameters: [*project]
+    put: {operationId: restoreProject, responses: *ok}
+  /orphans/{projectId}:
+    parameters: [*project]
+    delete: {operationId: removeOrphan, responses: *ok}
