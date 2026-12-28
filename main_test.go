@@ -127,3 +127,64 @@ func TestProtectInput(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, diagnostics.String())
 	}
 }
+
+func TestStandaloneReport(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		code  int
+	}{
+		{"projects.yaml", 0}, {"ids.yaml", 1}, {"reuse.yaml", 0}, {"missing.yaml", 1},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			dir := t.TempDir()
+			htmlPath, jsonPath := filepath.Join(dir, "report.html"), filepath.Join(dir, "report.json")
+			var stdout, stderr strings.Builder
+			if got := run([]string{"-html", htmlPath, "-report", jsonPath, filepath.Join("testdata", tc.input)}, &stdout, &stderr); got != tc.code {
+				t.Fatalf("exit %d: %s", got, stderr.String())
+			}
+			content, err := os.ReadFile(htmlPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(jsonPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, rest, found := strings.Cut(string(content), `<script type="application/json" id="diagnostics">`)
+			embedded, _, closed := strings.Cut(rest, "</script>")
+			if !found || !closed || embedded != strings.TrimSpace(string(data)) {
+				t.Fatal("embedded data differs from JSON file")
+			}
+		})
+	}
+}
+
+func TestReportEscaping(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "report.html")
+	injection := `</script><img src=x onerror="alert(1)">`
+	report := diagnosticReport{Errors: []string{injection}}
+	if err := report.writeReports("input.yaml", "", path); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "<img") || !strings.Contains(string(data), `\u003c/script\u003e`) {
+		t.Fatal("unescaped HTML in embedded data")
+	}
+}
+
+func TestReportPaths(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "input.yaml")
+	if err := os.WriteFile(path, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var report diagnosticReport
+	if report.writeReports(path, "", path) == nil || report.writeReports("other.yaml", path, path) == nil {
+		t.Fatal("expected path collision error")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "original" {
+		t.Fatal("file changed after path collision")
+	}
+}

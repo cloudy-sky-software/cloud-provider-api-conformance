@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -24,8 +25,9 @@ func run(args []string, out, diagnostics io.Writer) int {
 	flags := flag.NewFlagSet("cloud-provider-api-conformance", flag.ContinueOnError)
 	flags.SetOutput(diagnostics)
 	dest := flags.String("report", "", "JSON diagnostic report path")
+	html := flags.String("html", "", "standalone HTML report path")
 	flags.Usage = func() {
-		fmt.Fprintln(diagnostics, "usage: cloud-provider-api-conformance [-report report.json] <openapi.yaml|openapi.json>")
+		fmt.Fprintln(diagnostics, "usage: cloud-provider-api-conformance [-report report.json] [-html report.html] <openapi.yaml|openapi.json>")
 	}
 	if err := flags.Parse(args); err != nil {
 		return 2
@@ -39,11 +41,9 @@ func run(args []string, out, diagnostics io.Writer) int {
 	for _, problem := range result.Errors {
 		fmt.Fprintln(diagnostics, problem)
 	}
-	if *dest != "" {
-		if err := result.writeJSON(input, *dest); err != nil {
-			fmt.Fprintln(diagnostics, "write JSON report:", err)
-			return 1
-		}
+	if err := result.writeReports(input, *dest, *html); err != nil {
+		fmt.Fprintln(diagnostics, "write report:", err)
+		return 1
 	}
 	if len(result.Errors) > 0 {
 		return 1
@@ -62,17 +62,48 @@ type diagnosticReport struct {
 	Ungrouped       []endpoint            `json:"ungrouped"`
 }
 
-func (r diagnosticReport) writeJSON(input, dest string) error {
-	src, _ := os.Stat(input)
-	target, _ := os.Stat(dest)
-	if input == dest || (src != nil && target != nil && os.SameFile(src, target)) {
+//go:embed report.html
+var viewer string
+
+func sameFile(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	x, _ := os.Stat(a)
+	y, _ := os.Stat(b)
+	return a == b || (x != nil && y != nil && os.SameFile(x, y))
+}
+
+func (r diagnosticReport) writeReports(input, jsonPath, htmlPath string) error {
+	if jsonPath == "" && htmlPath == "" {
+		return nil
+	}
+	if sameFile(jsonPath, htmlPath) {
+		return errors.New("JSON and HTML reports need different paths")
+	}
+	if sameFile(input, jsonPath) || sameFile(input, htmlPath) {
 		return errors.New("report would overwrite the input")
 	}
+	// Keep encoding/json's HTML escaping: even a literal </script> in a
+	// diagnostic must stay inside the viewer's non-executable JSON block.
 	data, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(dest, append(data, '\n'), 0644)
+	if jsonPath != "" {
+		if err := os.WriteFile(jsonPath, append(data, '\n'), 0644); err != nil {
+			return err
+		}
+	}
+	if htmlPath != "" {
+		// Check after JSON creation so aliases to a newly created file are caught.
+		if sameFile(jsonPath, htmlPath) {
+			return errors.New("JSON and HTML reports need different paths")
+		}
+		page := strings.Replace(viewer, `id="diagnostics">null`, `id="diagnostics">`+string(data), 1)
+		return os.WriteFile(htmlPath, []byte(page), 0644)
+	}
+	return nil
 }
 
 func analyze(input string) diagnosticReport {

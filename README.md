@@ -49,6 +49,28 @@ Recommendations never change the exit status.
   validation failures leave stdout empty and skip predictions and recommendations.
 - **2:** invalid arguments. Usage goes to stderr.
 
+### Explore diagnostics offline
+
+```sh
+./conformance -html projects.html -report projects.json testdata/projects.yaml
+```
+
+Open `projects.html` in a browser with JavaScript enabled. The file embeds the
+results, CSS and vanilla JavaScript. It works offline without a server or the
+JSON file. Treat the HTML as sensitive if the diagnostics contain private data.
+
+- Toggle the count cards to select errors, recommendations, predicted resources
+  or ungrouped operations. Counts show the totals before filtering.
+- Search by path, operation ID or message. A matching resource counts as one
+  result and includes the whole collection. Expand or collapse it by its path.
+- Choose **Open JSON** to inspect another `-report` file locally. You can also
+  open the repository's [report.html](report.html) directly for this purpose.
+
+`-html` and `-report` are independent. Use different output paths. Both are
+written on validation failure as well as success; exit codes are unchanged.
+
+### Reading the predictions
+
 Example from the [sample report](testdata/projects.txt):
 
 ```text
