@@ -10,6 +10,41 @@
         />
         <title>API conformance report</title>
         <style>
+            :root {
+                /* Nord: Snow Storm surfaces in light mode, Polar Night in dark. */
+                color-scheme: light;
+                --page: light-dark(#e5e9f0, #2e3440);
+                --surface: light-dark(#eceff4, #3b4252);
+                --raised: light-dark(#d8dee9, #434c5e);
+                --line: light-dark(#c0c9d8, #4c566a);
+                --text: light-dark(#2e3440, #eceff4);
+                --muted: light-dark(#434c5e, #d8dee9);
+                --accent: light-dark(#5e81ac, #88c0d0);
+                --link: light-dark(#334f6e, #8fdef0);
+                --ink: #2e3440;
+                --success: #a3be8c;
+                --info: #88c0d0;
+                --warning: #ebcb8b;
+                --danger: #e5a3a9;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root {
+                    color-scheme: dark;
+                }
+            }
+            :root[data-theme="light"] {
+                color-scheme: light;
+            }
+            :root[data-theme="dark"] {
+                color-scheme: dark;
+            }
+            :focus-visible {
+                outline: 2px solid var(--link);
+                outline-offset: 2px;
+            }
+            input::placeholder {
+                color: var(--muted);
+            }
             [hidden] {
                 display: none !important;
             }
@@ -18,15 +53,16 @@
             }
             body {
                 margin: 0;
-                background: #f6f8fc;
-                color: #182441;
+                background: var(--page);
+                color: var(--text);
                 font:
                     15px/1.5 system-ui,
                     sans-serif;
             }
             header {
-                background: #172440;
-                color: white;
+                background: var(--raised);
+                color: var(--text);
+                border-bottom: 1px solid var(--line);
             }
             .wrap {
                 width: min(1100px, 92%);
@@ -38,7 +74,7 @@
                 gap: 12px;
                 flex-wrap: wrap;
             }
-            header .row {
+            header > .row {
                 min-height: 70px;
                 padding: 14px 0;
             }
@@ -56,7 +92,7 @@
                 cursor: pointer;
             }
             button {
-                color: #423eaf;
+                color: var(--link);
                 font-weight: 600;
                 border: 0;
                 background: transparent;
@@ -65,9 +101,21 @@
             button:hover {
                 text-decoration: underline;
             }
-            #open {
+            .controls {
                 margin-left: auto;
-                background: #fff;
+            }
+            #theme {
+                background: var(--surface);
+                color: var(--text);
+                border: 1px solid var(--accent);
+                border-radius: 7px;
+                font: inherit;
+                padding: 8px;
+                cursor: pointer;
+            }
+            #open {
+                background: var(--text);
+                color: var(--surface);
                 border-radius: 7px;
                 padding: 8px 15px;
             }
@@ -90,11 +138,11 @@
             }
             p,
             small {
-                color: #51617b;
+                color: var(--muted);
             }
             #status {
-                background: #dcf5eb;
-                color: #086749;
+                background: var(--success);
+                color: var(--ink);
                 border-radius: 30px;
                 padding: 4px 12px;
                 font-size: 13px;
@@ -102,8 +150,8 @@
             }
             #status.failed,
             #error:not(:empty) {
-                background: #fee7e9;
-                color: #a52540;
+                background: var(--danger);
+                color: var(--ink);
             }
             #error:not(:empty) {
                 margin-top: 18px;
@@ -126,29 +174,30 @@
             #welcome,
             #empty,
             input[type="search"] {
-                background: white;
-                border: 1px solid #dbe0ec;
+                background: var(--surface);
+                color: var(--text);
+                border: 1px solid var(--line);
                 border-radius: 10px;
             }
             label {
                 padding: 14px 18px;
                 font-size: 14px;
                 font-weight: 550;
-                color: #475574;
+                color: var(--muted);
             }
             label:has(:checked) {
-                border-color: #aaa7ef;
-                box-shadow: inset 0 3px #625bd5;
+                border-color: var(--accent);
+                box-shadow: inset 0 3px var(--accent);
             }
             input[type="checkbox"] {
                 float: right;
                 width: 17px;
                 height: 17px;
-                accent-color: #554ec6;
+                accent-color: var(--accent);
             }
             label b {
                 display: block;
-                color: #172440;
+                color: var(--text);
                 font-size: 28px;
             }
             input[type="search"] {
@@ -157,7 +206,7 @@
             }
             #count {
                 margin-left: auto;
-                color: #52617a;
+                color: var(--muted);
                 font-size: 14px;
             }
             article,
@@ -172,7 +221,7 @@
                 padding: 13px 18px;
             }
             summary {
-                background: #eef1fa;
+                background: var(--raised);
                 font-weight: 600;
             }
             summary small {
@@ -187,7 +236,7 @@
             }
             summary code {
                 font-weight: 700;
-                color: #383681;
+                color: var(--link);
                 font-size: 14px;
             }
             .operation {
@@ -199,7 +248,7 @@
             }
             .operation + .operation,
             .message + .message {
-                border-top: 1px solid #e8ecf4;
+                border-top: 1px solid var(--line);
             }
             .method {
                 font-size: 12px;
@@ -207,39 +256,39 @@
                 text-align: center;
                 padding: 2px 6px;
                 border-radius: 5px;
-                background: #edf0f6;
+                background: var(--raised);
             }
             [data-method="GET"] {
-                background: #dff6f0;
-                color: #066454;
+                background: var(--success);
+                color: var(--ink);
             }
             [data-method="POST"] {
-                background: #e3edff;
-                color: #1e52a3;
+                background: var(--info);
+                color: var(--ink);
             }
             [data-method="PUT"],
             [data-method="PATCH"] {
-                background: #fff0cf;
-                color: #824600;
+                background: var(--warning);
+                color: var(--ink);
             }
             [data-method="DELETE"] {
-                background: #fee7e9;
-                color: #a52540;
+                background: var(--danger);
+                color: var(--ink);
             }
             .operation code:last-child {
-                color: #52617a;
+                color: var(--muted);
             }
             .message {
                 white-space: pre-wrap;
             }
             .message strong {
-                color: #433fa5;
+                color: var(--link);
                 display: block;
             }
             .badge,
             .help {
-                color: #423eaf;
-                background: #edeaff;
+                color: var(--link);
+                background: var(--raised);
                 border-radius: 6px;
                 font:
                     600 12px/1.6 system-ui,
@@ -265,8 +314,8 @@
                 width: min(410px, 85vw);
                 padding: 12px;
                 border-radius: 8px;
-                background: #172440;
-                color: white;
+                background: var(--text);
+                color: var(--surface);
                 font:
                     14px/1.5 system-ui,
                     sans-serif;
@@ -306,7 +355,7 @@
                     viewBox="0 0 28 28"
                     aria-hidden="true"
                     fill="none"
-                    stroke="#adaaff"
+                    stroke="currentColor"
                     stroke-width="2.5"
                     stroke-linejoin="round"
                 >
@@ -314,7 +363,15 @@
                     <path d="m2 14 12 6 12-6m-24 6 12 6 12-6" />
                 </svg>
                 <strong>API Conformance</strong>
-                <button id="open" type="button">Open JSON</button>
+                <div class="row controls">
+                    <span id="theme-label">Theme</span>
+                    <select id="theme" aria-labelledby="theme-label">
+                        <option value="system">System</option>
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                    </select>
+                    <button id="open" type="button">Open JSON</button>
+                </div>
                 <input
                     id="file"
                     type="file"
@@ -376,6 +433,10 @@
         <script>
             "use strict";
             const byId = (id) => document.getElementById(id);
+            const theme = byId("theme");
+            theme.onchange = () => {
+                document.documentElement.dataset.theme = theme.value;
+            };
             const categories = [
                 [
                     "errors",
