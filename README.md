@@ -64,7 +64,7 @@ JSON file. Treat the HTML as sensitive if the diagnostics contain private data.
 - Search by path, operation ID or message. A matching resource counts as one
   result and includes the whole collection. Expand or collapse it by its path.
 - Choose **Open JSON** to inspect another `-report` file locally. You can also
-  open the repository's [report.html](report.html) directly for this purpose.
+  open the repository's [templates/report.html](templates/report.html) directly for this purpose.
 
 `-html` and `-report` are independent. Use different output paths. Both are
 written on validation failure as well as success; exit codes are unchanged.
@@ -90,6 +90,23 @@ exactly one `{parameter}` segment below it. The collection must end in a
 literal segment without a colon. Ancestor parameter names and slashes must
 match exactly. Other operations, including item reads and actions such as
 `POST /projects/{projectId}/archive`, appear under **Ungrouped operations**.
+
+### Action invoke candidates
+
+An ungrouped `POST`, `PATCH`, `PUT` or `DELETE` with no other mutation or
+`GET` on its path gets an **Action invoke candidate** badge and the optional
+JSON field `actionInvokeCandidate: true`. A direct item `GET` also rules out
+a collection candidate. Search for `action invoke` to see tagged operations,
+or focus the help button beside **Ungrouped operations** for setup instructions.
+Older JSON files still open but need regeneration to include the tags.
+
+[Action invokes](https://github.com/cloudy-sky-software/pulschema#action-invokes)
+expose standalone mutations as Pulumi functions instead of managed resources.
+Set `ProcessMutationOnlyResourcesAsInvokes: new(true)` on `pkg.OpenAPIContext`
+before calling `GatherResourcesFromAPI`. Pulschema checks the generated token,
+not just the path: it requires exactly one mutation mapping and no read, and
+skips tokens in `AllowedResourcesWithoutReadEndpoint`. The provider must
+dispatch the function using the generated `crudMap` mapping.
 
 These are hints, not validation failures. The CLI does not inspect response
 shapes to distinguish a list from an action, enforce the remaining design

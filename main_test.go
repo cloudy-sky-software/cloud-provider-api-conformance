@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -56,9 +57,9 @@ func TestFailures(t *testing.T) {
 func TestNoMatchingMember(t *testing.T) {
 	var result diagnosticReport
 	result.group([]endpoint{
-		{"/teams/{team}/keys", "GET", "listKeys"},
-		{"/teams/{other}/keys/{id}", "DELETE", "deleteKey"},
-		{"/teams/{team}/keys/{id}:disable", "PATCH", "disableKey"},
+		{Path: "/teams/{team}/keys", Method: "GET", ID: "listKeys"},
+		{Path: "/teams/{other}/keys/{id}", Method: "DELETE", ID: "deleteKey"},
+		{Path: "/teams/{team}/keys/{id}:disable", Method: "PATCH", ID: "disableKey"},
 	})
 	got := result.text()
 	if !strings.HasPrefix(got, "Predicted resources:\n  (none)\nUngrouped operations:\n") {
@@ -68,7 +69,7 @@ func TestNoMatchingMember(t *testing.T) {
 
 func TestListWithoutCreate(t *testing.T) {
 	var result diagnosticReport
-	result.group([]endpoint{{"/keys", "GET", "listKeys"}, {"/keys/{key}", "DELETE", "deleteKey"}})
+	result.group([]endpoint{{Path: "/keys", Method: "GET", ID: "listKeys"}, {Path: "/keys/{key}", Method: "DELETE", ID: "deleteKey"}})
 	got := result.text()
 	if got != "Predicted resources:\n/keys\n  GET /keys (listKeys)\n  DELETE /keys/{key} (deleteKey)\n" {
 		t.Fatal(got)
@@ -152,7 +153,11 @@ func TestStandaloneReport(t *testing.T) {
 			}
 			_, rest, found := strings.Cut(string(content), `<script type="application/json" id="diagnostics">`)
 			embedded, _, closed := strings.Cut(rest, "</script>")
-			if !found || !closed || embedded != strings.TrimSpace(string(data)) {
+			var compact bytes.Buffer
+			if err := json.Compact(&compact, data); err != nil {
+				t.Fatal(err)
+			}
+			if !found || !closed || strings.TrimSpace(embedded) != compact.String() {
 				t.Fatal("embedded data differs from JSON file")
 			}
 		})
@@ -186,5 +191,33 @@ func TestReportPaths(t *testing.T) {
 	}
 	if data, err := os.ReadFile(path); err != nil || string(data) != "original" {
 		t.Fatal("file changed after path collision")
+	}
+}
+
+func TestActionInvokeCandidates(t *testing.T) {
+	ops := []endpoint{
+		{Path: "/start", Method: "POST"}, {Path: "/start", Method: "OPTIONS"},
+		{Path: "/stop", Method: "PATCH"}, {Path: "/clear", Method: "DELETE"}, {Path: "/finish", Method: "PUT"},
+		{Path: "/multi", Method: "POST"}, {Path: "/multi", Method: "PATCH"},
+		{Path: "/read", Method: "GET"}, {Path: "/read", Method: "PUT"},
+		{Path: "/users", Method: "POST"}, {Path: "/users/{id}", Method: "GET"},
+		{Path: "/keys", Method: "POST"}, {Path: "/keys/{id}", Method: "DELETE"},
+	}
+	var report diagnosticReport
+	report.group(ops)
+	var got []string
+	for _, op := range report.Ungrouped {
+		if op.ActionInvokeCandidate {
+			got = append(got, op.Method+" "+op.Path)
+		}
+	}
+	want := []string{"DELETE /clear", "PUT /finish", "POST /start", "PATCH /stop"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for _, op := range report.Resources["/keys"] {
+		if op.ActionInvokeCandidate {
+			t.Errorf("grouped operation tagged: %+v", op)
+		}
 	}
 }

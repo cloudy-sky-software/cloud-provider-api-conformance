@@ -3,12 +3,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"html/template"
 	"io"
 	"maps"
 	"os"
@@ -62,8 +64,10 @@ type diagnosticReport struct {
 	Ungrouped       []endpoint            `json:"ungrouped"`
 }
 
-//go:embed report.html
-var viewer string
+//go:embed templates/report.html
+var templates embed.FS
+
+var viewer = template.Must(template.ParseFS(templates, "templates/report.html"))
 
 func sameFile(a, b string) bool {
 	if a == "" || b == "" {
@@ -84,13 +88,11 @@ func (r diagnosticReport) writeReports(input, jsonPath, htmlPath string) error {
 	if sameFile(input, jsonPath) || sameFile(input, htmlPath) {
 		return errors.New("report would overwrite the input")
 	}
-	// Keep encoding/json's HTML escaping: even a literal </script> in a
-	// diagnostic must stay inside the viewer's non-executable JSON block.
-	data, err := json.MarshalIndent(r, "", "  ")
-	if err != nil {
-		return err
-	}
 	if jsonPath != "" {
+		data, err := json.MarshalIndent(r, "", "  ")
+		if err != nil {
+			return err
+		}
 		if err := os.WriteFile(jsonPath, append(data, '\n'), 0644); err != nil {
 			return err
 		}
@@ -100,8 +102,12 @@ func (r diagnosticReport) writeReports(input, jsonPath, htmlPath string) error {
 		if sameFile(jsonPath, htmlPath) {
 			return errors.New("JSON and HTML reports need different paths")
 		}
-		page := strings.Replace(viewer, `id="diagnostics">null`, `id="diagnostics">`+string(data), 1)
-		return os.WriteFile(htmlPath, []byte(page), 0644)
+		// Pass the report as structured data so html/template applies JSON escaping.
+		var page bytes.Buffer
+		if err := viewer.Execute(&page, r); err != nil {
+			return err
+		}
+		return os.WriteFile(htmlPath, page.Bytes(), 0644)
 	}
 	return nil
 }
@@ -133,9 +139,10 @@ func analyze(input string) diagnosticReport {
 }
 
 type endpoint struct {
-	Path   string `json:"path"`
-	Method string `json:"method"`
-	ID     string `json:"operationId"`
+	Path                  string `json:"path"`
+	Method                string `json:"method"`
+	ID                    string `json:"operationId"`
+	ActionInvokeCandidate bool   `json:"actionInvokeCandidate,omitempty"`
 }
 
 func operations(paths *openapi3.Paths) []endpoint {
@@ -150,7 +157,7 @@ func operations(paths *openapi3.Paths) []endpoint {
 		}
 		ops := item.Operations()
 		for _, method := range slices.Sorted(maps.Keys(ops)) {
-			result = append(result, endpoint{path, method, ops[method].OperationID})
+			result = append(result, endpoint{Path: path, Method: method, ID: ops[method].OperationID})
 		}
 	}
 	return result
@@ -214,14 +221,43 @@ func (r *diagnosticReport) group(endpoints []endpoint) {
 		}
 		return strings.Compare(a.Method, b.Method)
 	})
+	markActionInvokes(endpoints, unmatched)
 	r.Ungrouped = unmatched
+}
+
+// Pulschema checks generated tokens, which we don't have. Approximate the
+// one-mutation/no-read rule by path, including item reads under a collection.
+func markActionInvokes(all, ungrouped []endpoint) {
+	reads := map[string]bool{}
+	mutations := map[string]int{}
+	for _, op := range all {
+		switch op.Method {
+		case "GET":
+			reads[op.Path] = true
+			if match := itemPath.FindStringSubmatch(op.Path); match != nil {
+				reads[match[1]] = true
+			}
+		case "POST", "PATCH", "PUT", "DELETE":
+			mutations[op.Path]++
+		}
+	}
+	for i, op := range ungrouped {
+		switch op.Method {
+		case "POST", "PATCH", "PUT", "DELETE":
+			ungrouped[i].ActionInvokeCandidate = !reads[op.Path] && mutations[op.Path] == 1
+		}
+	}
 }
 
 func (r diagnosticReport) text() string {
 	var b strings.Builder
 	write := func(ops []endpoint) {
 		for _, e := range ops {
-			fmt.Fprintf(&b, "  %s %s (%s)\n", e.Method, e.Path, e.ID)
+			fmt.Fprintf(&b, "  %s %s (%s)", e.Method, e.Path, e.ID)
+			if e.ActionInvokeCandidate {
+				b.WriteString(" [action invoke candidate]")
+			}
+			b.WriteByte('\n')
 		}
 	}
 	b.WriteString("Predicted resources:\n")

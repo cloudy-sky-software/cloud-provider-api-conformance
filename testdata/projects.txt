@@ -10,7 +10,7 @@ Predicted resources:
   POST /projects/{projectId}/keys (issueKey)
   DELETE /projects/{projectId}/keys/{keyId} (revokeKey)
 Ungrouped operations:
-  DELETE /orphans/{projectId} (removeOrphan)
+  DELETE /orphans/{projectId} (removeOrphan) [action invoke candidate]
   PATCH /projects/{projectId}/archive (amendArchive)
   POST /projects/{projectId}/archive (archiveProject)
-  PUT /projects/{projectId}:restore (restoreProject)
+  PUT /projects/{projectId}:restore (restoreProject) [action invoke candidate]
