@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -219,5 +220,44 @@ func TestActionInvokeCandidates(t *testing.T) {
 		if op.ActionInvokeCandidate {
 			t.Errorf("grouped operation tagged: %+v", op)
 		}
+	}
+}
+
+func TestSpecStatsJSON(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		want  *apiSpecStats
+	}{
+		{"stats.yaml", &apiSpecStats{
+			PathCount: 1, SchemaCount: 2,
+			ServerURLs: []string{"https://{region}.example.com/v1", "/v2"},
+			SecuritySchemes: []securityScheme{
+				{Name: "Key", Type: "apiKey"},
+				{Name: "Token", Type: "http", Scheme: "bearer"},
+			},
+		}},
+		{"ids.yaml", &apiSpecStats{PathCount: 2, ServerURLs: []string{}, SecuritySchemes: []securityScheme{}}},
+		{"missing.yaml", nil},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "stats.json")
+			input := filepath.Join("testdata", tc.input)
+			if err := analyze(input).writeReports(input, path, ""); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got struct {
+				Stats *apiSpecStats `json:"apiSpecStats"`
+			}
+			if err := json.Unmarshal(data, &got); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got.Stats, tc.want) {
+				t.Fatalf("got %+v, want %+v", got.Stats, tc.want)
+			}
+		})
 	}
 }

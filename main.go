@@ -57,7 +57,45 @@ func run(args []string, out, diagnostics io.Writer) int {
 	return 0
 }
 
+type securityScheme struct {
+	Name   string `json:"name"`
+	Type   string `json:"type"`
+	Scheme string `json:"scheme,omitempty"`
+}
+
+type apiSpecStats struct {
+	PathCount       int              `json:"pathCount"`
+	SchemaCount     int              `json:"schemaCount"`
+	ServerURLs      []string         `json:"serverUrls"`
+	SecuritySchemes []securityScheme `json:"securitySchemes"`
+}
+
+// Count declared entries before validation, not inferred resources or inline types.
+func specStats(doc *openapi3.T) *apiSpecStats {
+	stats := &apiSpecStats{PathCount: doc.Paths.Len(), ServerURLs: []string{}, SecuritySchemes: []securityScheme{}}
+	for _, server := range doc.Servers {
+		if server != nil && server.URL != "" {
+			stats.ServerURLs = append(stats.ServerURLs, server.URL)
+		}
+	}
+	if doc.Components == nil {
+		return stats
+	}
+	stats.SchemaCount = len(doc.Components.Schemas)
+	schemes := doc.Components.SecuritySchemes
+	for _, name := range slices.Sorted(maps.Keys(schemes)) {
+		item := securityScheme{Name: name}
+		if ref := schemes[name]; ref != nil && ref.Value != nil {
+			item.Type = ref.Value.Type
+			item.Scheme = ref.Value.Scheme
+		}
+		stats.SecuritySchemes = append(stats.SecuritySchemes, item)
+	}
+	return stats
+}
+
 type diagnosticReport struct {
+	SpecStats       *apiSpecStats         `json:"apiSpecStats,omitempty"`
 	Errors          []string              `json:"errors"`
 	Recommendations []recommendation      `json:"recommendations"`
 	Resources       map[string][]endpoint `json:"resources"`
@@ -122,6 +160,7 @@ func analyze(input string) diagnosticReport {
 		result.Errors = append(result.Errors, "load: "+err.Error())
 		return result
 	}
+	result.SpecStats = specStats(doc)
 	validationErr := doc.Validate(context.Background())
 	endpoints := operations(doc.Paths)
 	problems := checkIDs(endpoints)

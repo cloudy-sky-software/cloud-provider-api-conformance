@@ -70,6 +70,19 @@ JSON file. Treat the HTML as sensitive if the diagnostics contain private data.
 - Choose **Open JSON** to inspect another `-report` file locally. You can also
   open the repository's [templates/report.html](templates/report.html) directly for this purpose.
 
+The **API spec stats** tab reads `apiSpecStats` from the report:
+
+| JSON field | What it includes |
+| --- | --- |
+| `pathCount` | Distinct entries under `paths`, not operations. Multiple methods on a path count once. |
+| `schemaCount` | Named entries in `components.schemas`, including aliases but not inline schemas. |
+| `securitySchemes` | Declared `components.securitySchemes` sorted by name, with type and HTTP scheme when available. These are definitions, not a list of requirements for each operation. |
+| `serverUrls` | Top-level `servers` URLs in declaration order, preserving relative URLs and variables. No default URL or per-operation overrides are added. |
+
+Stats are included when the spec loads, even if validation fails. Empty lists
+mean none were declared. Older reports and load failures have no stats; the
+viewer keeps diagnostics available and marks stats as unavailable.
+
 `-html` and `-report` are independent. Use different output paths. Both are
 written on validation failure as well as success; exit codes are unchanged.
 

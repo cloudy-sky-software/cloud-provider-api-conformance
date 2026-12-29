@@ -187,6 +187,35 @@
                 text-align: center;
                 padding: 68px 18px;
             }
+            [role="tablist"] {
+                margin: 18px 0;
+                border-bottom: 1px solid var(--line);
+            }
+            [role="tab"][aria-selected="true"] {
+                color: var(--text);
+                box-shadow: inset 0 -3px var(--accent);
+            }
+            #stats {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+                gap: 14px;
+            }
+            #stats article {
+                margin: 0;
+                padding: 18px;
+            }
+            #stats h2 {
+                margin: 0 0 6px;
+                color: var(--muted);
+                font-size: 16px;
+            }
+            #stats b {
+                font-size: 28px;
+            }
+            #stats code {
+                display: block;
+                margin-top: 6px;
+            }
             #filters {
                 display: grid;
                 grid-template-columns: repeat(4, 1fr);
@@ -447,23 +476,34 @@
                     </div>
                 </div>
                 <p id="source"></p>
-                <div
-                    id="filters"
-                    role="group"
-                    aria-label="Show diagnostic categories"
-                ></div>
-                <div class="row">
-                    <input
-                        type="search"
-                        id="query"
-                        aria-label="Search diagnostics"
-                        placeholder="Search paths, operations or messages"
-                    />
-                    <button id="reset" type="button">Reset filters</button>
-                    <span id="count" role="status"></span>
+                <div role="tablist" aria-label="Report views">
+                    <button id="diagnostics-tab" role="tab" aria-controls="findings" aria-selected="true">
+                        Diagnostics
+                    </button>
+                    <button id="stats-tab" role="tab" aria-controls="stats" aria-selected="false" tabindex="-1">
+                        API spec stats
+                    </button>
                 </div>
-                <div id="results"></div>
-                <p id="empty" hidden></p>
+                <div id="findings" role="tabpanel" aria-labelledby="diagnostics-tab" tabindex="0">
+                    <div
+                        id="filters"
+                        role="group"
+                        aria-label="Show diagnostic categories"
+                    ></div>
+                    <div class="row">
+                        <input
+                            type="search"
+                            id="query"
+                            aria-label="Search diagnostics"
+                            placeholder="Search paths, operations or messages"
+                        />
+                        <button id="reset" type="button">Reset filters</button>
+                        <span id="count" role="status"></span>
+                    </div>
+                    <div id="results"></div>
+                    <p id="empty" hidden></p>
+                </div>
+                <div id="stats" role="tabpanel" aria-labelledby="stats-tab" tabindex="0" hidden></div>
             </div>
         </main>
         <script type="application/json" id="diagnostics">
@@ -476,6 +516,28 @@
             theme.onchange = () => {
                 document.documentElement.dataset.theme = theme.value;
             };
+            const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+            function selectTab(active) {
+                for (const tab of tabs) {
+                    const selected = tab === active;
+                    tab.setAttribute("aria-selected", String(selected));
+                    tab.tabIndex = selected ? 0 : -1;
+                    byId(tab.getAttribute("aria-controls")).hidden = !selected;
+                }
+            }
+            for (const tab of tabs) {
+                tab.onclick = () => selectTab(tab);
+                tab.onkeydown = (event) => {
+                    const { key } = event;
+                    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+                    event.preventDefault();
+                    let next = tabs.find((other) => other !== tab);
+                    if (key === "Home") next = tabs[0];
+                    if (key === "End") next = tabs.at(-1);
+                    selectTab(next);
+                    next.focus();
+                };
+            }
             const categories = [
                 [
                     "errors",
@@ -576,12 +638,53 @@
                 };
             }
 
+            function displayStats(stats) {
+                const panel = byId("stats");
+                panel.replaceChildren();
+                if (!stats || typeof stats !== "object" || Array.isArray(stats)) {
+                    add(panel, "p", "No API spec stats available. Regenerate the report from a loadable spec.");
+                    return;
+                }
+                function card(title) {
+                    const box = add(panel, "article");
+                    add(box, "h2", title);
+                    return box;
+                }
+                function count(title, value) {
+                    const valid = Number.isSafeInteger(value) && value >= 0;
+                    add(card(title), "b", valid ? value : "Unavailable");
+                }
+                count("Paths", stats.pathCount);
+                count("Named component schemas", stats.schemaCount);
+
+                function list(title, items) {
+                    const box = card(title);
+                    if (!items?.length) add(box, "p", items ? "None declared" : "Unavailable");
+                    else for (const item of items) add(box, "code", item);
+                }
+                const urls = Array.isArray(stats.serverUrls)
+                    ? stats.serverUrls.filter((url) => typeof url === "string" && url)
+                    : null;
+                list("Base server URLs", urls);
+                const schemes = Array.isArray(stats.securitySchemes)
+                    ? stats.securitySchemes
+                          .filter((item) => typeof item?.name === "string")
+                          .map(({ name, type, scheme }) => {
+                              const details = [type, scheme].filter((v) => typeof v === "string" && v);
+                              return `${name} — ${details.join(" / ") || "Unknown type"}`;
+                          })
+                    : null;
+                list("Security schemes", schemes);
+            }
+
             function display(data, name) {
                 if (!valid(data)) throw new Error("Invalid report");
                 byId("error").textContent = "";
                 byId("welcome").hidden = true;
                 byId("report").hidden = false;
                 byId("source").textContent = name;
+                displayStats(data.apiSpecStats);
+                selectTab(byId("diagnostics-tab"));
                 const failed = data.errors.length > 0;
                 byId("status").textContent = failed
                     ? "Validation failed"
