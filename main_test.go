@@ -3,9 +3,11 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -56,9 +58,9 @@ func TestFailures(t *testing.T) {
 func TestNoMatchingMember(t *testing.T) {
 	var result diagnosticReport
 	result.group([]endpoint{
-		{"/teams/{team}/keys", "GET", "listKeys"},
-		{"/teams/{other}/keys/{id}", "DELETE", "deleteKey"},
-		{"/teams/{team}/keys/{id}:disable", "PATCH", "disableKey"},
+		{Path: "/teams/{team}/keys", Method: "GET", ID: "listKeys"},
+		{Path: "/teams/{other}/keys/{id}", Method: "DELETE", ID: "deleteKey"},
+		{Path: "/teams/{team}/keys/{id}:disable", Method: "PATCH", ID: "disableKey"},
 	})
 	got := result.text()
 	if !strings.HasPrefix(got, "Predicted resources:\n  (none)\nUngrouped operations:\n") {
@@ -68,7 +70,7 @@ func TestNoMatchingMember(t *testing.T) {
 
 func TestListWithoutCreate(t *testing.T) {
 	var result diagnosticReport
-	result.group([]endpoint{{"/keys", "GET", "listKeys"}, {"/keys/{key}", "DELETE", "deleteKey"}})
+	result.group([]endpoint{{Path: "/keys", Method: "GET", ID: "listKeys"}, {Path: "/keys/{key}", Method: "DELETE", ID: "deleteKey"}})
 	got := result.text()
 	if got != "Predicted resources:\n/keys\n  GET /keys (listKeys)\n  DELETE /keys/{key} (deleteKey)\n" {
 		t.Fatal(got)
@@ -125,5 +127,137 @@ func TestProtectInput(t *testing.T) {
 	var out, diagnostics strings.Builder
 	if code := run([]string{"-report", input, input}, &out, &diagnostics); code != 1 || !strings.Contains(diagnostics.String(), "overwrite") {
 		t.Fatalf("exit %d: %s", code, diagnostics.String())
+	}
+}
+
+func TestStandaloneReport(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		code  int
+	}{
+		{"projects.yaml", 0}, {"ids.yaml", 1}, {"reuse.yaml", 0}, {"missing.yaml", 1},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			dir := t.TempDir()
+			htmlPath, jsonPath := filepath.Join(dir, "report.html"), filepath.Join(dir, "report.json")
+			var stdout, stderr strings.Builder
+			if got := run([]string{"-html", htmlPath, "-report", jsonPath, filepath.Join("testdata", tc.input)}, &stdout, &stderr); got != tc.code {
+				t.Fatalf("exit %d: %s", got, stderr.String())
+			}
+			content, err := os.ReadFile(htmlPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(jsonPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, rest, found := strings.Cut(string(content), `<script type="application/json" id="diagnostics">`)
+			embedded, _, closed := strings.Cut(rest, "</script>")
+			var compact bytes.Buffer
+			if err := json.Compact(&compact, data); err != nil {
+				t.Fatal(err)
+			}
+			if !found || !closed || strings.TrimSpace(embedded) != compact.String() {
+				t.Fatal("embedded data differs from JSON file")
+			}
+		})
+	}
+}
+
+func TestReportEscaping(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "report.html")
+	injection := `</script><img src=x onerror="alert(1)">`
+	report := diagnosticReport{Errors: []string{injection}}
+	if err := report.writeReports("input.yaml", "", path); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "<img") || !strings.Contains(string(data), `\u003c/script\u003e`) {
+		t.Fatal("unescaped HTML in embedded data")
+	}
+}
+
+func TestReportPaths(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "input.yaml")
+	if err := os.WriteFile(path, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var report diagnosticReport
+	if report.writeReports(path, "", path) == nil || report.writeReports("other.yaml", path, path) == nil {
+		t.Fatal("expected path collision error")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "original" {
+		t.Fatal("file changed after path collision")
+	}
+}
+
+func TestActionInvokeCandidates(t *testing.T) {
+	ops := []endpoint{
+		{Path: "/start", Method: "POST"}, {Path: "/start", Method: "OPTIONS"},
+		{Path: "/stop", Method: "PATCH"}, {Path: "/clear", Method: "DELETE"}, {Path: "/finish", Method: "PUT"},
+		{Path: "/multi", Method: "POST"}, {Path: "/multi", Method: "PATCH"},
+		{Path: "/read", Method: "GET"}, {Path: "/read", Method: "PUT"},
+		{Path: "/users", Method: "POST"}, {Path: "/users/{id}", Method: "GET"},
+		{Path: "/keys", Method: "POST"}, {Path: "/keys/{id}", Method: "DELETE"},
+	}
+	var report diagnosticReport
+	report.group(ops)
+	var got []string
+	for _, op := range report.Ungrouped {
+		if op.ActionInvokeCandidate {
+			got = append(got, op.Method+" "+op.Path)
+		}
+	}
+	want := []string{"DELETE /clear", "PUT /finish", "POST /start", "PATCH /stop"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for _, op := range report.Resources["/keys"] {
+		if op.ActionInvokeCandidate {
+			t.Errorf("grouped operation tagged: %+v", op)
+		}
+	}
+}
+
+func TestSpecStatsJSON(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		want  *apiSpecStats
+	}{
+		{"stats.yaml", &apiSpecStats{
+			PathCount: 1, SchemaCount: 2,
+			ServerURLs: []string{"https://{region}.example.com/v1", "/v2"},
+			SecuritySchemes: []securityScheme{
+				{Name: "Key", Type: "apiKey"},
+				{Name: "Token", Type: "http", Scheme: "bearer"},
+			},
+		}},
+		{"ids.yaml", &apiSpecStats{PathCount: 2, ServerURLs: []string{}, SecuritySchemes: []securityScheme{}}},
+		{"missing.yaml", nil},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "stats.json")
+			input := filepath.Join("testdata", tc.input)
+			if err := analyze(input).writeReports(input, path, ""); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got struct {
+				Stats *apiSpecStats `json:"apiSpecStats"`
+			}
+			if err := json.Unmarshal(data, &got); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got.Stats, tc.want) {
+				t.Fatalf("got %+v, want %+v", got.Stats, tc.want)
+			}
+		})
 	}
 }

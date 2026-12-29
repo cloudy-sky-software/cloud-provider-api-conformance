@@ -3,11 +3,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"embed"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"html/template"
 	"io"
 	"maps"
 	"os"
@@ -24,8 +27,9 @@ func run(args []string, out, diagnostics io.Writer) int {
 	flags := flag.NewFlagSet("cloud-provider-api-conformance", flag.ContinueOnError)
 	flags.SetOutput(diagnostics)
 	dest := flags.String("report", "", "JSON diagnostic report path")
+	html := flags.String("html", "", "standalone HTML report path")
 	flags.Usage = func() {
-		fmt.Fprintln(diagnostics, "usage: cloud-provider-api-conformance [-report report.json] <openapi.yaml|openapi.json>")
+		fmt.Fprintln(diagnostics, "usage: cloud-provider-api-conformance [-report report.json] [-html report.html] <openapi.yaml|openapi.json>")
 	}
 	if err := flags.Parse(args); err != nil {
 		return 2
@@ -39,11 +43,9 @@ func run(args []string, out, diagnostics io.Writer) int {
 	for _, problem := range result.Errors {
 		fmt.Fprintln(diagnostics, problem)
 	}
-	if *dest != "" {
-		if err := result.writeJSON(input, *dest); err != nil {
-			fmt.Fprintln(diagnostics, "write JSON report:", err)
-			return 1
-		}
+	if err := result.writeReports(input, *dest, *html); err != nil {
+		fmt.Fprintln(diagnostics, "write report:", err)
+		return 1
 	}
 	if len(result.Errors) > 0 {
 		return 1
@@ -55,24 +57,97 @@ func run(args []string, out, diagnostics io.Writer) int {
 	return 0
 }
 
+type securityScheme struct {
+	Name   string `json:"name"`
+	Type   string `json:"type"`
+	Scheme string `json:"scheme,omitempty"`
+}
+
+type apiSpecStats struct {
+	PathCount       int              `json:"pathCount"`
+	SchemaCount     int              `json:"schemaCount"`
+	ServerURLs      []string         `json:"serverUrls"`
+	SecuritySchemes []securityScheme `json:"securitySchemes"`
+}
+
+// Count declared entries before validation, not inferred resources or inline types.
+func specStats(doc *openapi3.T) *apiSpecStats {
+	stats := &apiSpecStats{PathCount: doc.Paths.Len(), ServerURLs: []string{}, SecuritySchemes: []securityScheme{}}
+	for _, server := range doc.Servers {
+		if server != nil && server.URL != "" {
+			stats.ServerURLs = append(stats.ServerURLs, server.URL)
+		}
+	}
+	if doc.Components == nil {
+		return stats
+	}
+	stats.SchemaCount = len(doc.Components.Schemas)
+	schemes := doc.Components.SecuritySchemes
+	for _, name := range slices.Sorted(maps.Keys(schemes)) {
+		item := securityScheme{Name: name}
+		if ref := schemes[name]; ref != nil && ref.Value != nil {
+			item.Type = ref.Value.Type
+			item.Scheme = ref.Value.Scheme
+		}
+		stats.SecuritySchemes = append(stats.SecuritySchemes, item)
+	}
+	return stats
+}
+
 type diagnosticReport struct {
+	SpecStats       *apiSpecStats         `json:"apiSpecStats,omitempty"`
 	Errors          []string              `json:"errors"`
 	Recommendations []recommendation      `json:"recommendations"`
 	Resources       map[string][]endpoint `json:"resources"`
 	Ungrouped       []endpoint            `json:"ungrouped"`
 }
 
-func (r diagnosticReport) writeJSON(input, dest string) error {
-	src, _ := os.Stat(input)
-	target, _ := os.Stat(dest)
-	if input == dest || (src != nil && target != nil && os.SameFile(src, target)) {
+//go:embed templates/report.html
+var templates embed.FS
+
+var viewer = template.Must(template.ParseFS(templates, "templates/report.html"))
+
+func sameFile(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	x, _ := os.Stat(a)
+	y, _ := os.Stat(b)
+	return a == b || (x != nil && y != nil && os.SameFile(x, y))
+}
+
+func (r diagnosticReport) writeReports(input, jsonPath, htmlPath string) error {
+	if jsonPath == "" && htmlPath == "" {
+		return nil
+	}
+	if sameFile(jsonPath, htmlPath) {
+		return errors.New("JSON and HTML reports need different paths")
+	}
+	if sameFile(input, jsonPath) || sameFile(input, htmlPath) {
 		return errors.New("report would overwrite the input")
 	}
-	data, err := json.MarshalIndent(r, "", "  ")
-	if err != nil {
-		return err
+	if jsonPath != "" {
+		data, err := json.MarshalIndent(r, "", "  ")
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(jsonPath, append(data, '\n'), 0644); err != nil {
+			return err
+		}
 	}
-	return os.WriteFile(dest, append(data, '\n'), 0644)
+	if htmlPath != "" {
+		// Check after JSON creation so aliases to a newly created file are caught.
+		if sameFile(jsonPath, htmlPath) {
+			return errors.New("JSON and HTML reports need different paths")
+		}
+		// Pass the report as structured data so html/template applies JSON escaping.
+		var page bytes.Buffer
+		if err := viewer.Execute(&page, r); err != nil {
+			return err
+		}
+		return os.WriteFile(htmlPath, page.Bytes(), 0644)
+	}
+	return nil
 }
 
 func analyze(input string) diagnosticReport {
@@ -85,6 +160,7 @@ func analyze(input string) diagnosticReport {
 		result.Errors = append(result.Errors, "load: "+err.Error())
 		return result
 	}
+	result.SpecStats = specStats(doc)
 	validationErr := doc.Validate(context.Background())
 	endpoints := operations(doc.Paths)
 	problems := checkIDs(endpoints)
@@ -102,9 +178,10 @@ func analyze(input string) diagnosticReport {
 }
 
 type endpoint struct {
-	Path   string `json:"path"`
-	Method string `json:"method"`
-	ID     string `json:"operationId"`
+	Path                  string `json:"path"`
+	Method                string `json:"method"`
+	ID                    string `json:"operationId"`
+	ActionInvokeCandidate bool   `json:"actionInvokeCandidate,omitempty"`
 }
 
 func operations(paths *openapi3.Paths) []endpoint {
@@ -119,7 +196,7 @@ func operations(paths *openapi3.Paths) []endpoint {
 		}
 		ops := item.Operations()
 		for _, method := range slices.Sorted(maps.Keys(ops)) {
-			result = append(result, endpoint{path, method, ops[method].OperationID})
+			result = append(result, endpoint{Path: path, Method: method, ID: ops[method].OperationID})
 		}
 	}
 	return result
@@ -183,14 +260,43 @@ func (r *diagnosticReport) group(endpoints []endpoint) {
 		}
 		return strings.Compare(a.Method, b.Method)
 	})
+	markActionInvokes(endpoints, unmatched)
 	r.Ungrouped = unmatched
+}
+
+// Pulschema checks generated tokens, which we don't have. Approximate the
+// one-mutation/no-read rule by path, including item reads under a collection.
+func markActionInvokes(all, ungrouped []endpoint) {
+	reads := map[string]bool{}
+	mutations := map[string]int{}
+	for _, op := range all {
+		switch op.Method {
+		case "GET":
+			reads[op.Path] = true
+			if match := itemPath.FindStringSubmatch(op.Path); match != nil {
+				reads[match[1]] = true
+			}
+		case "POST", "PATCH", "PUT", "DELETE":
+			mutations[op.Path]++
+		}
+	}
+	for i, op := range ungrouped {
+		switch op.Method {
+		case "POST", "PATCH", "PUT", "DELETE":
+			ungrouped[i].ActionInvokeCandidate = !reads[op.Path] && mutations[op.Path] == 1
+		}
+	}
 }
 
 func (r diagnosticReport) text() string {
 	var b strings.Builder
 	write := func(ops []endpoint) {
 		for _, e := range ops {
-			fmt.Fprintf(&b, "  %s %s (%s)\n", e.Method, e.Path, e.ID)
+			fmt.Fprintf(&b, "  %s %s (%s)", e.Method, e.Path, e.ID)
+			if e.ActionInvokeCandidate {
+				b.WriteString(" [action invoke candidate]")
+			}
+			b.WriteByte('\n')
 		}
 	}
 	b.WriteString("Predicted resources:\n")

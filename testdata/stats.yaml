@@ -1,0 +1,26 @@
+# Copyright (c) 2026 Cloudy Sky Software
+
+openapi: 3.0.3
+info: {title: API stats, version: '1'}
+servers:
+  - url: https://{region}.example.com/v1
+    variables:
+      region: {default: eu}
+  - url: /v2
+paths:
+  /items:
+    get:
+      operationId: listItems
+      servers: [{url: /override}]
+      responses: &responses {'200': {description: OK}}
+    post: {operationId: createItem, responses: *responses}
+components:
+  schemas:
+    Item:
+      type: object
+      properties:
+        name: {type: string}
+    Alias: {$ref: '#/components/schemas/Item'}
+  securitySchemes:
+    Token: {type: http, scheme: bearer}
+    Key: {type: apiKey, in: header, name: X-API-Key}

@@ -1,0 +1,803 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Cloudy Sky Software -->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+        />
+        <title>API conformance report</title>
+        <style>
+            :root {
+                /* Nord: Snow Storm surfaces in light mode, Polar Night in dark. */
+                color-scheme: light;
+                --page: light-dark(#e5e9f0, #2e3440);
+                --surface: light-dark(#eceff4, #3b4252);
+                --raised: light-dark(#d8dee9, #434c5e);
+                --line: light-dark(#c0c9d8, #4c566a);
+                --text: light-dark(#2e3440, #eceff4);
+                --muted: light-dark(#434c5e, #d8dee9);
+                --accent: light-dark(#5e81ac, #88c0d0);
+                --link: light-dark(#334f6e, #8fdef0);
+                --ink: #2e3440;
+                --success: #a3be8c;
+                --info: #88c0d0;
+                --warning: #ebcb8b;
+                --danger: #e5a3a9;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root {
+                    color-scheme: dark;
+                }
+            }
+            :root[data-theme="light"] {
+                color-scheme: light;
+            }
+            :root[data-theme="dark"] {
+                color-scheme: dark;
+            }
+            :focus-visible {
+                outline: 2px solid var(--link);
+                outline-offset: 2px;
+            }
+            input::placeholder {
+                color: var(--muted);
+            }
+            [hidden] {
+                display: none !important;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: var(--page);
+                color: var(--text);
+                font:
+                    15px/1.5 system-ui,
+                    sans-serif;
+            }
+            header {
+                background: var(--raised);
+                color: var(--text);
+                border-bottom: 1px solid var(--line);
+            }
+            .wrap {
+                width: min(1100px, 92%);
+                margin: auto;
+            }
+            .row {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                flex-wrap: wrap;
+            }
+            header > .row {
+                min-height: 70px;
+                padding: 14px 0;
+            }
+            header strong {
+                letter-spacing: 0.04em;
+            }
+            button,
+            input {
+                font: inherit;
+            }
+            button,
+            summary,
+            label,
+            input[type="checkbox"] {
+                cursor: pointer;
+            }
+            button {
+                color: var(--link);
+                font-weight: 600;
+                border: 0;
+                background: transparent;
+                padding: 8px;
+            }
+            button:hover {
+                text-decoration: underline;
+            }
+            .controls {
+                margin-left: auto;
+            }
+            #theme {
+                background: var(--surface);
+                color: var(--text);
+                border: 1px solid var(--accent);
+                border-radius: 7px;
+                font: inherit;
+                padding: 8px;
+                cursor: pointer;
+            }
+            #open {
+                background: var(--text);
+                color: var(--surface);
+                border-radius: 7px;
+                padding: 8px 15px;
+            }
+            main {
+                padding: 32px 0 60px;
+                overflow-wrap: anywhere;
+            }
+            h1,
+            h2,
+            p {
+                margin: 0;
+            }
+            h1 {
+                font-size: clamp(24px, 4vw, 32px);
+                letter-spacing: -0.04em;
+            }
+            h2 {
+                font-size: 19px;
+                margin: 24px 0 4px;
+            }
+            p,
+            small {
+                color: var(--muted);
+            }
+            #status {
+                background: var(--success);
+                color: var(--ink);
+                border-radius: 30px;
+                padding: 4px 12px;
+                font-size: 13px;
+                font-weight: 650;
+            }
+            #status::after {
+                content: "ⓘ";
+                margin-left: 6px;
+            }
+            #checks {
+                width: min(440px, 92vw);
+                padding: 20px;
+                background: var(--surface);
+                color: var(--text);
+                border: 1px solid var(--line);
+                border-radius: 12px;
+                box-shadow: 0 12px 40px #2e344040;
+            }
+            #checks h2 {
+                margin: 0;
+            }
+            #checks .row {
+                justify-content: space-between;
+            }
+            #checks ul {
+                padding-left: 20px;
+            }
+            #checks li + li {
+                margin-top: 8px;
+            }
+            #status.failed,
+            #error:not(:empty) {
+                background: var(--danger);
+                color: var(--ink);
+            }
+            #error:not(:empty) {
+                margin-top: 18px;
+                padding: 12px;
+                border-radius: 8px;
+            }
+            #welcome {
+                text-align: center;
+                padding: 68px 18px;
+            }
+            [role="tablist"] {
+                margin: 18px 0;
+                border-bottom: 1px solid var(--line);
+            }
+            [role="tab"][aria-selected="true"] {
+                color: var(--text);
+                box-shadow: inset 0 -3px var(--accent);
+            }
+            #stats {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+                gap: 14px;
+            }
+            #stats article {
+                margin: 0;
+                padding: 18px;
+            }
+            #stats h2 {
+                margin: 0 0 6px;
+                color: var(--muted);
+                font-size: 16px;
+            }
+            #stats b {
+                font-size: 28px;
+            }
+            #stats code {
+                display: block;
+                margin-top: 6px;
+            }
+            #filters {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 12px;
+                margin: 24px 0 18px;
+            }
+            label,
+            article,
+            details,
+            #welcome,
+            #empty,
+            input[type="search"] {
+                background: var(--surface);
+                color: var(--text);
+                border: 1px solid var(--line);
+                border-radius: 10px;
+            }
+            label {
+                padding: 14px 18px;
+                font-size: 14px;
+                font-weight: 550;
+                color: var(--muted);
+            }
+            label:has(:checked) {
+                border-color: var(--accent);
+                box-shadow: inset 0 3px var(--accent);
+            }
+            input[type="checkbox"] {
+                float: right;
+                width: 17px;
+                height: 17px;
+                accent-color: var(--accent);
+            }
+            label b {
+                display: block;
+                color: var(--text);
+                font-size: 28px;
+            }
+            input[type="search"] {
+                padding: 10px 14px;
+                width: min(100%, 410px);
+            }
+            #count {
+                margin-left: auto;
+                color: var(--muted);
+                font-size: 14px;
+            }
+            article,
+            details,
+            #empty {
+                margin-top: 12px;
+                overflow: hidden;
+            }
+            #empty,
+            .message,
+            summary {
+                padding: 13px 18px;
+            }
+            summary {
+                background: var(--raised);
+                font-weight: 600;
+            }
+            summary small {
+                float: right;
+                font-weight: 500;
+            }
+            code,
+            .method {
+                font:
+                    13px/1.6 ui-monospace,
+                    monospace;
+            }
+            summary code {
+                font-weight: 700;
+                color: var(--link);
+                font-size: 14px;
+            }
+            .operation {
+                display: grid;
+                grid-template-columns: 80px 3fr 2fr;
+                align-items: center;
+                gap: 12px;
+                padding: 10px 18px;
+            }
+            .operation + .operation,
+            .message + .message {
+                border-top: 1px solid var(--line);
+            }
+            .method {
+                font-size: 12px;
+                font-weight: bold;
+                text-align: center;
+                padding: 2px 6px;
+                border-radius: 5px;
+                background: var(--raised);
+            }
+            [data-method="GET"] {
+                background: var(--success);
+                color: var(--ink);
+            }
+            [data-method="POST"] {
+                background: var(--info);
+                color: var(--ink);
+            }
+            [data-method="PUT"],
+            [data-method="PATCH"] {
+                background: var(--warning);
+                color: var(--ink);
+            }
+            [data-method="DELETE"] {
+                background: var(--danger);
+                color: var(--ink);
+            }
+            .operation code:last-child {
+                color: var(--muted);
+            }
+            .message {
+                white-space: pre-wrap;
+            }
+            .message strong {
+                color: var(--link);
+                display: block;
+            }
+            .badge,
+            .help {
+                color: var(--link);
+                background: var(--raised);
+                border-radius: 6px;
+                font:
+                    600 12px/1.6 system-ui,
+                    sans-serif;
+                padding: 3px 7px;
+            }
+            .badge {
+                display: inline-block;
+                margin-left: 8px;
+            }
+            .help {
+                margin-left: 10px;
+                vertical-align: middle;
+            }
+            .tip {
+                position: relative;
+            }
+            .tip [role="tooltip"] {
+                position: absolute;
+                z-index: 1;
+                left: 0;
+                bottom: 100%;
+                width: min(410px, 85vw);
+                padding: 12px;
+                border-radius: 8px;
+                background: var(--text);
+                color: var(--surface);
+                font:
+                    14px/1.5 system-ui,
+                    sans-serif;
+            }
+            @media (max-width: 820px) {
+                #filters {
+                    grid-template-columns: repeat(2, 1fr);
+                }
+                label {
+                    padding: 10px;
+                    font-size: 13px;
+                }
+                .operation {
+                    grid-template-columns: 66px 1fr;
+                    gap: 4px 10px;
+                    padding: 10px;
+                }
+                .operation code:last-child {
+                    grid-column: 2;
+                }
+                #count {
+                    margin-left: 0;
+                }
+                summary small {
+                    float: none;
+                    display: block;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <div class="wrap row">
+                <svg
+                    width="28"
+                    height="28"
+                    viewBox="0 0 28 28"
+                    aria-hidden="true"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linejoin="round"
+                >
+                    <path d="M2 8 14 2 26 8 14 14Z" />
+                    <path d="m2 14 12 6 12-6m-24 6 12 6 12-6" />
+                </svg>
+                <strong>API Conformance</strong>
+                <div class="row controls">
+                    <span id="theme-label">Theme</span>
+                    <select id="theme" aria-labelledby="theme-label">
+                        <option value="system">System</option>
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                    </select>
+                    <button id="open" type="button">Open JSON</button>
+                </div>
+                <input
+                    id="file"
+                    type="file"
+                    accept=".json,application/json"
+                    hidden
+                />
+            </div>
+        </header>
+        <main class="wrap">
+            <noscript>Enable JavaScript to view the report.</noscript>
+            <div id="welcome">
+                <h1>View a conformance report</h1>
+                <p>
+                    Choose Open JSON to inspect a file generated with
+                    <code>-report</code>.
+                </p>
+                <p>The file stays in your browser.</p>
+            </div>
+            <section>
+                <h1>What is this?</h1>
+                <p>
+                    This is an advisory-level report showing you how compatible
+                    an API spec is in order to be transformed into a Pulumi
+                    schema by `pulschema`. Once API spec is successfully
+                    converted to Pulumi schema, you can use it to generate
+                    Pulumi SDKs for it and use `pulumi-provider-framework` to
+                    communicate with the API server.
+                </p>
+            </section>
+            <p id="error" role="alert"></p>
+            <div id="report" hidden>
+                <div class="row">
+                    <h1>Diagnostic report</h1>
+                    <button type="button" id="status" popovertarget="checks"></button>
+                    <div id="checks" popover="auto" role="dialog" aria-labelledby="checks-title">
+                        <div class="row">
+                            <h2 id="checks-title"></h2>
+                            <button type="button" popovertarget="checks" popovertargetaction="hide">
+                                Close
+                            </button>
+                        </div>
+                        <ul>
+                            <li>Validate the OpenAPI document with <code>kin-openapi</code>.</li>
+                            <li>Require a nonblank <code>operationId</code> for every operation under <code>paths</code>.</li>
+                            <li>Check that those IDs are unique (case-sensitive).</li>
+                        </ul>
+                        <p id="checks-note"></p>
+                    </div>
+                </div>
+                <p id="source"></p>
+                <div role="tablist" aria-label="Report views">
+                    <button id="diagnostics-tab" role="tab" aria-controls="findings" aria-selected="true">
+                        Diagnostics
+                    </button>
+                    <button id="stats-tab" role="tab" aria-controls="stats" aria-selected="false" tabindex="-1">
+                        API spec stats
+                    </button>
+                </div>
+                <div id="findings" role="tabpanel" aria-labelledby="diagnostics-tab" tabindex="0">
+                    <div
+                        id="filters"
+                        role="group"
+                        aria-label="Show diagnostic categories"
+                    ></div>
+                    <div class="row">
+                        <input
+                            type="search"
+                            id="query"
+                            aria-label="Search diagnostics"
+                            placeholder="Search paths, operations or messages"
+                        />
+                        <button id="reset" type="button">Reset filters</button>
+                        <span id="count" role="status"></span>
+                    </div>
+                    <div id="results"></div>
+                    <p id="empty" hidden></p>
+                </div>
+                <div id="stats" role="tabpanel" aria-labelledby="stats-tab" tabindex="0" hidden></div>
+            </div>
+        </main>
+        <script type="application/json" id="diagnostics">
+            {{.}}
+        </script>
+        <script>
+            "use strict";
+            const byId = (id) => document.getElementById(id);
+            const theme = byId("theme");
+            theme.onchange = () => {
+                document.documentElement.dataset.theme = theme.value;
+            };
+            const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+            function selectTab(active) {
+                for (const tab of tabs) {
+                    const selected = tab === active;
+                    tab.setAttribute("aria-selected", String(selected));
+                    tab.tabIndex = selected ? 0 : -1;
+                    byId(tab.getAttribute("aria-controls")).hidden = !selected;
+                }
+            }
+            for (const tab of tabs) {
+                tab.onclick = () => selectTab(tab);
+                tab.onkeydown = (event) => {
+                    const { key } = event;
+                    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+                    event.preventDefault();
+                    let next = tabs.find((other) => other !== tab);
+                    if (key === "Home") next = tabs[0];
+                    if (key === "End") next = tabs.at(-1);
+                    selectTab(next);
+                    next.focus();
+                };
+            }
+            const categories = [
+                [
+                    "errors",
+                    "Errors",
+                    "Resolve these before checking resource predictions.",
+                ],
+                [
+                    "recommendations",
+                    "Recommendations",
+                    "Check constraints before reusing a component schema.",
+                ],
+                [
+                    "resources",
+                    "Predicted resources",
+                    "Grouped by collection path. These predictions are advisory.",
+                ],
+                [
+                    "ungrouped",
+                    "Ungrouped operations",
+                    "Operations without a matching collection or mutation.",
+                ],
+            ];
+
+            // Only insert file data as text. Validate the entire report before replacing the view.
+            function add(parent, tag, text = "", className = "") {
+                const el = document.createElement(tag);
+                el.textContent = text;
+                el.className = className;
+                parent.append(el);
+                return el;
+            }
+
+            function valid(data) {
+                const list = (items, check) =>
+                    Array.isArray(items) && items.every(check);
+                const string = (value) => typeof value === "string";
+                const endpoint = (op) =>
+                    op &&
+                    string(op.method) &&
+                    string(op.path) &&
+                    string(op.operationId);
+                return (
+                    data &&
+                    list(data.errors, string) &&
+                    list(data.ungrouped, endpoint) &&
+                    list(
+                        data.recommendations,
+                        (rec) =>
+                            rec && string(rec.location) && string(rec.reuse),
+                    ) &&
+                    data.resources &&
+                    typeof data.resources === "object" &&
+                    !Array.isArray(data.resources) &&
+                    Object.values(data.resources).every((ops) =>
+                        list(ops, endpoint),
+                    )
+                );
+            }
+
+            function operation(parent, op) {
+                const row = add(parent, "div", "", "operation");
+                add(row, "span", op.method, "method").dataset.method =
+                    op.method;
+                add(row, "code", op.path);
+                const id = add(row, "code", op.operationId);
+                if (op.actionInvokeCandidate === true)
+                    add(id, "span", "Action invoke candidate", "badge");
+            }
+
+            function actionHelp(heading) {
+                heading.className = "tip";
+                const button = add(
+                    heading,
+                    "button",
+                    "What is an action invoke?",
+                    "help",
+                );
+                const tip = add(
+                    heading,
+                    "span",
+                    "A standalone mutation can become a Pulumi function instead of a managed resource. Set ProcessMutationOnlyResourcesAsInvokes: new(true) on pkg.OpenAPIContext before calling GatherResourcesFromAPI. Pulschema requires one mutation and no read per token, and skips AllowedResourcesWithoutReadEndpoint entries.",
+                );
+                tip.id = "action-help";
+                tip.role = "tooltip";
+                tip.hidden = true;
+                button.setAttribute("aria-describedby", tip.id);
+                button.onmouseenter =
+                    button.onfocus =
+                    button.onclick =
+                        () => {
+                            tip.hidden = false;
+                        };
+                heading.onmouseleave = button.onblur = () => {
+                    tip.hidden = true;
+                };
+                button.onkeydown = (event) => {
+                    if (event.key === "Escape") tip.hidden = true;
+                };
+            }
+
+            function displayStats(stats) {
+                const panel = byId("stats");
+                panel.replaceChildren();
+                if (!stats || typeof stats !== "object" || Array.isArray(stats)) {
+                    add(panel, "p", "No API spec stats available. Regenerate the report from a loadable spec.");
+                    return;
+                }
+                function card(title) {
+                    const box = add(panel, "article");
+                    add(box, "h2", title);
+                    return box;
+                }
+                function count(title, value) {
+                    const valid = Number.isSafeInteger(value) && value >= 0;
+                    add(card(title), "b", valid ? value : "Unavailable");
+                }
+                count("Paths", stats.pathCount);
+                count("Named component schemas", stats.schemaCount);
+
+                function list(title, items) {
+                    const box = card(title);
+                    if (!items?.length) add(box, "p", items ? "None declared" : "Unavailable");
+                    else for (const item of items) add(box, "code", item);
+                }
+                const urls = Array.isArray(stats.serverUrls)
+                    ? stats.serverUrls.filter((url) => typeof url === "string" && url)
+                    : null;
+                list("Base server URLs", urls);
+                const schemes = Array.isArray(stats.securitySchemes)
+                    ? stats.securitySchemes
+                          .filter((item) => typeof item?.name === "string")
+                          .map(({ name, type, scheme }) => {
+                              const details = [type, scheme].filter((v) => typeof v === "string" && v);
+                              return `${name} — ${details.join(" / ") || "Unknown type"}`;
+                          })
+                    : null;
+                list("Security schemes", schemes);
+            }
+
+            function display(data, name) {
+                if (!valid(data)) throw new Error("Invalid report");
+                byId("error").textContent = "";
+                byId("welcome").hidden = true;
+                byId("report").hidden = false;
+                byId("source").textContent = name;
+                displayStats(data.apiSpecStats);
+                selectTab(byId("diagnostics-tab"));
+                const failed = data.errors.length > 0;
+                byId("status").textContent = failed
+                    ? "Validation failed"
+                    : "Checks passed";
+                byId("status").classList.toggle("failed", failed);
+                byId("checks-title").textContent = failed ? "Required checks" : "All three checks passed";
+                byId("checks-note").textContent = failed
+                    ? "See Errors for details. If the document could not be loaded, these checks did not run."
+                    : "Recommendations and resource predictions are advisory. Passing these checks does not guarantee provider generation.";
+                byId("filters").replaceChildren();
+                byId("results").replaceChildren();
+                const groups = categories.map(([key, title, hint]) => {
+                    const items =
+                        key === "resources"
+                            ? Object.entries(data.resources)
+                            : data[key];
+                    const label = add(byId("filters"), "label");
+                    const checkbox = add(label, "input");
+                    checkbox.type = "checkbox";
+                    checkbox.value = key;
+                    add(label, "b", items.length);
+                    label.append(title);
+                    checkbox.setAttribute(
+                        "aria-label",
+                        `${title}: ${items.length}`,
+                    );
+                    const section = add(byId("results"), "section");
+                    const heading = add(section, "h2", title);
+                    if (key === "ungrouped") actionHelp(heading);
+                    add(section, "p", hint);
+                    const container =
+                        key === "resources" ? section : add(section, "article");
+                    const rows = items.map((item) => {
+                        if (key === "resources") {
+                            const [path, ops] = item;
+                            const group = add(container, "details");
+                            group.open = true;
+                            const summary = add(group, "summary");
+                            add(summary, "code", path);
+                            add(summary, "small", `${ops.length} operations`);
+                            ops.forEach((op) => operation(group, op));
+                        } else if (key === "ungrouped") {
+                            operation(container, item);
+                        } else if (key === "recommendations") {
+                            const row = add(container, "div", "", "message");
+                            add(row, "code", item.location);
+                            add(row, "strong", `Reuse ${item.reuse}`);
+                        } else {
+                            add(container, "div", item, "message");
+                        }
+                        const node = container.lastElementChild;
+                        const fields = node.querySelectorAll(
+                            "code, .method, strong",
+                        );
+                        const text = fields.length
+                            ? Array.from(
+                                  fields,
+                                  (field) => field.textContent,
+                              ).join(" ")
+                            : node.textContent;
+                        return { node, text: text.toLowerCase() };
+                    });
+                    return { checkbox, section, rows };
+                });
+
+                function filter() {
+                    const query = byId("query").value.trim().toLowerCase();
+                    let shown = 0;
+                    let total = 0;
+                    for (const { checkbox, section, rows } of groups) {
+                        let matches = 0;
+                        for (const { node, text } of rows) {
+                            node.hidden = !text.includes(query);
+                            if (!node.hidden) matches++;
+                        }
+                        section.hidden = !checkbox.checked || !matches;
+                        if (!section.hidden) shown += matches;
+                        total += rows.length;
+                    }
+                    byId("count").textContent =
+                        `Showing ${shown} of ${total} items`;
+                    byId("empty").hidden = shown > 0;
+                    byId("empty").textContent = total
+                        ? "No matching diagnostics. Change your selection or reset filters."
+                        : "No diagnostics or operations to display.";
+                }
+                byId("filters").onchange = filter;
+                byId("query").oninput = filter;
+                function reset() {
+                    byId("query").value = "";
+                    for (const { checkbox } of groups) checkbox.checked = true;
+                    filter();
+                }
+                byId("reset").onclick = reset;
+                reset();
+            }
+
+            byId("open").onclick = () => byId("file").click();
+            byId("file").onchange = async (event) => {
+                const file = event.target.files[0];
+                if (!file) return;
+                event.target.value = "";
+                try {
+                    display(JSON.parse(await file.text()), file.name);
+                } catch {
+                    byId("error").textContent =
+                        `Cannot open ${file.name}. Choose a JSON file generated by -report.`;
+                }
+            };
+            // The raw template doubles as a file picker. Only generated pages contain JSON.
+            const embedded = byId("diagnostics").textContent.trim();
+            if (embedded.startsWith('{"'))
+                display(JSON.parse(embedded), "Embedded report");
+        </script>
+    </body>
+</html>
