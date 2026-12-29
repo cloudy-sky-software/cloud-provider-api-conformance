@@ -13,10 +13,10 @@ Generating a Pulumi JSON schema is the entrypoint to being able to generate Pulu
 With Go 1.27 or newer, from the repository root:
 
 ```sh
-go test ./...
-go build -o conformance .
-./conformance -report report.json testdata/projects.yaml > report.txt
-./conformance -report reuse.json testdata/reuse.yaml
+make test
+make build
+./dist/conformance -report report.json testdata/projects.yaml > report.txt
+./dist/conformance -report reuse.json testdata/reuse.yaml
 ```
 
 Pass one bundled OpenAPI 3 YAML or JSON file. The CLI validates it with
@@ -32,8 +32,8 @@ inline objects, for example:
 
 ```json
 {
-  "location": "/components/schemas/Customer/properties/home",
-  "reuse": "#/components/schemas/Address"
+    "location": "/components/schemas/Customer/properties/home",
+    "reuse": "#/components/schemas/Address"
 }
 ```
 
@@ -134,8 +134,8 @@ guidelines below, or guarantee successful provider generation.
 - Ensure the OpenAPI doc is free of validation errors
 - Give every operation a nonblank, unique `operationId`
 - Well-designed REST API that follows a proper resource model
-  - https://www.thoughtworks.com/insights/blog/rest-api-design-resource-modeling
-  - https://restfulapi.net/resource-naming/
+    - https://www.thoughtworks.com/insights/blog/rest-api-design-resource-modeling
+    - https://restfulapi.net/resource-naming/
 - Use `OneOf` schema with a discriminator instead of `AnyOf`
 - Define enums as reusable schema refs instead of inline enums
 - Mark read-only properties using the `readOnly` attribute
@@ -171,4 +171,3 @@ all mutations for a resource can be easily identified by
 the request URI path. REST by design operates at a
 resource level. Hence, why it makes it perfect for
 infrastructure automation platforms like Pulumi.
-
