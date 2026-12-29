@@ -59,6 +59,8 @@ Open `projects.html` in a browser with JavaScript enabled. The file embeds the
 results, CSS and vanilla JavaScript. It works offline without a server or the
 JSON file. Treat the HTML as sensitive if the diagnostics contain private data.
 
+- Select **Checks passed** or **Validation failed** to see the validation rules.
+  Press Escape or click outside the popover to dismiss it.
 - **Theme** follows your system by default. Select **Light** (Nord Snow Storm)
   or **Dark** (Nord Polar Night) to override it, or **System** to follow it again.
 - Toggle the count cards to select errors, recommendations, predicted resources

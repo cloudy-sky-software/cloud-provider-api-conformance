@@ -148,6 +148,31 @@
                 font-size: 13px;
                 font-weight: 650;
             }
+            #status::after {
+                content: "ⓘ";
+                margin-left: 6px;
+            }
+            #checks {
+                width: min(440px, 92vw);
+                padding: 20px;
+                background: var(--surface);
+                color: var(--text);
+                border: 1px solid var(--line);
+                border-radius: 12px;
+                box-shadow: 0 12px 40px #2e344040;
+            }
+            #checks h2 {
+                margin: 0;
+            }
+            #checks .row {
+                justify-content: space-between;
+            }
+            #checks ul {
+                padding-left: 20px;
+            }
+            #checks li + li {
+                margin-top: 8px;
+            }
             #status.failed,
             #error:not(:empty) {
                 background: var(--danger);
@@ -405,7 +430,21 @@
             <div id="report" hidden>
                 <div class="row">
                     <h1>Diagnostic report</h1>
-                    <span id="status"></span>
+                    <button type="button" id="status" popovertarget="checks"></button>
+                    <div id="checks" popover="auto" role="dialog" aria-labelledby="checks-title">
+                        <div class="row">
+                            <h2 id="checks-title"></h2>
+                            <button type="button" popovertarget="checks" popovertargetaction="hide">
+                                Close
+                            </button>
+                        </div>
+                        <ul>
+                            <li>Validate the OpenAPI document with <code>kin-openapi</code>.</li>
+                            <li>Require a nonblank <code>operationId</code> for every operation under <code>paths</code>.</li>
+                            <li>Check that those IDs are unique (case-sensitive).</li>
+                        </ul>
+                        <p id="checks-note"></p>
+                    </div>
                 </div>
                 <p id="source"></p>
                 <div
@@ -548,6 +587,10 @@
                     ? "Validation failed"
                     : "Checks passed";
                 byId("status").classList.toggle("failed", failed);
+                byId("checks-title").textContent = failed ? "Required checks" : "All three checks passed";
+                byId("checks-note").textContent = failed
+                    ? "See Errors for details. If the document could not be loaded, these checks did not run."
+                    : "Recommendations and resource predictions are advisory. Passing these checks does not guarantee provider generation.";
                 byId("filters").replaceChildren();
                 byId("results").replaceChildren();
                 const groups = categories.map(([key, title, hint]) => {
